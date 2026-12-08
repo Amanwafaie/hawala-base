@@ -1047,7 +1047,7 @@ function cleanAcc(d){
     var x=u[k];if(!x||typeof x!=='object')return;
     var e=String(x.email||'').toLowerCase().slice(0,120);if(!e||!isAllowed(e))return;
     var p={};if(x.perms&&typeof x.perms==='object')PERMS.forEach(function(d){if(x.perms[d.k]===true)p[d.k]=true});
-    o.users[accKey(e)]={email:e,name:String(x.name||'').slice(0,60),perms:p,blocked:!!x.blocked,blockedAt:String(x.blockedAt||'').slice(0,30),firstAt:String(x.firstAt||'').slice(0,30),lastAt:String(x.lastAt||'').slice(0,30)};
+    o.users[accKey(e)]={email:e,name:String(x.name||'').slice(0,60),perms:p,blocked:!!x.blocked,blockedAt:String(x.blockedAt||'').slice(0,30),firstAt:String(x.firstAt||'').slice(0,30),lastAt:String(x.lastAt||'').slice(0,30),seenAt:String(x.seenAt||'').slice(0,30)};
   });
   return o;
 }
@@ -1121,7 +1121,7 @@ function enterApp(email){
     if(e!==ADMIN){var u=ACC.users[accKey(e)];if(u&&u.blocked){kickOut('این ایمیل اجازهٔ ورود ندارد. با مدیر تماس بگیرید.');return}}
     setMe(e);
     if(fb.db&&!window.__TESTMODE){startCloudSync();startAccessSync()}
-    registerSelf();
+    registerSelf();setTimeout(beat,1500);
     closeSheet();stack=[{v:'home'}];render();
   }
   if(fb.db&&!window.__TESTMODE){
@@ -1444,13 +1444,19 @@ window.addEventListener('online',function(){
   if(fb.user){if(!fb.unsub)startCloudSync();cloudPush();histFlush()}
 });
 window.addEventListener('offline',function(){toast('اینترنت قطع شد؛ اطلاعات روی گوشی ذخیره می‌شود')});
+function beat(){
+  if(!fb.db||!fb.user||!ME.email||ME.admin||window.__TESTMODE||document.hidden||navigator.onLine===false)return;
+  var k=accKey(ME.email),up={};up[k]={seenAt:nowISO()};
+  fb.db.collection('hawala_shared').doc('access').set({users:up},{merge:true}).catch(function(){});
+}
+setInterval(beat,60000);
 function syncNow(){
   try{
     if(!fb.auth){if(navigator.onLine!==false)initCloud();return}
     if(fb.user){if(!fb.unsub)startCloudSync();if(ME.admin&&!accUnsub)startAccessSync();cloudPush();histFlush()}
   }catch(e){}
 }
-document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(syncNow,300)});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(function(){syncNow();beat()},300)});
 window.addEventListener('pageshow',function(){setTimeout(syncNow,300)});
 window.addEventListener('focus',function(){setTimeout(syncNow,300)});
 setInterval(function(){if(!document.hidden&&navigator.onLine!==false)syncNow()},30000);
@@ -3466,8 +3472,9 @@ A.adminPanel=function(){
   if(!us.length)h+='<div class="empty"><b>'+L('هنوز کاربر دیگری وارد نشده')+'</b>'+L('وقتی پدر یا برادرتان با نسخهٔ جدید وارد شوند، اینجا دیده می‌شوند.')+'</div>';
   else h+='<div class="sl">'+L('کاربران')+'</div><div class="sgrp">'+us.map(function(u){
     var perm=PERMS.filter(function(d){return u.perms[d.k]}).length;
+    var lastS=String(u.seenAt||'')>String(u.lastAt||'')?u.seenAt:u.lastAt,on=!!u.seenAt&&(Date.now()-new Date(u.seenAt).getTime())<150000&&!u.blocked;
     var sub=u.blocked?L('نمی‌تواند وارد شود'):(perm?D(perm)+' '+L('اجازه داده شده'):L('فقط حالت پایه'));
-    return '<div class="au'+(u.blocked?' blk':'')+'"><button class="ab" data-act="'+(u.blocked?'adminAllow':'adminUser')+'" data-k="'+esc(u.k)+'"><span class="av">'+esc((u.email[0]||'?').toUpperCase())+'</span><span style="min-width:0"><span class="em">'+esc(u.email)+'</span><small>'+esc(sub)+'</small></span></button>'+
+    return '<div class="au'+(u.blocked?' blk':'')+'"><button class="ab" data-act="'+(u.blocked?'adminAllow':'adminUser')+'" data-k="'+esc(u.k)+'"><span class="av">'+esc((u.email[0]||'?').toUpperCase())+'</span><span style="min-width:0"><span class="em">'+esc(u.email)+'</span><small>'+esc(sub)+'</small><small style="display:block;margin-top:2px;color:'+(on?'#22c55e':'var(--mu)')+'">'+(on?'● '+L('آنلاین'):L('آخرین ورود')+': '+(lastS?histTime(lastS):'—'))+'</small></span></button>'+
       (u.blocked?'':'<button class="kick" data-act="adminKick" data-k="'+esc(u.k)+'">'+L('اخراج')+'</button>')+'</div>';
   }).join('')+'</div>';
   openFull(h);
