@@ -177,7 +177,7 @@ button.card{width:100%;text-align:start}
 .ramt{font-weight:700;font-size:18px;color:#3390ec}.hs-ind{color:#3390ec}
 .rem-mid{font-size:14px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rem-mid .pl{color:var(--mu);font-size:12px}
-.rem-by{text-align:center;font-size:12px;color:var(--mu);margin-top:6px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rem-by{text-align:start;font-size:12.5px;color:var(--mu);margin-top:5px;direction:rtl;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pgwrap{position:fixed;left:0;right:0;top:0;height:100vh;overflow:hidden;background:var(--bg);z-index:40;pointer-events:none;will-change:transform;box-shadow:0 0 24px rgba(0,0,0,.4)}
 .pgwrap .app{min-height:100vh}
 html.navanim{overflow-x:hidden}
@@ -981,13 +981,14 @@ function saveFbConfig(cfg){try{localStorage.setItem(FB_KEY,JSON.stringify(cfg));
 function clearFbConfig(){try{localStorage.removeItem(FB_KEY);localStorage.setItem(FB_OFF_KEY,'1')}catch(e){}}
 function cloudEnabled(){return !!loadFbConfig()}
 function cloudStatusText(){return fb.user?('وارد شده: '+fb.user.email):'در انتظار ورود'}
+function nm(s){return String(s||'').replace(/\s*\((برادر|شریک|پدر)\)/g,'')}
 function currentUserLabel(){
   var em=(fb.user&&fb.user.email)||ME.email||'';if(!em)return '';
   var e=em.toLowerCase(),n=e.split('@')[0];
   if(n.indexOf('aman')===0)return 'Aman Wafaie';
   if(n.indexOf('ibrahim')===0||n.indexOf('ebrahim')===0)return 'Ibrahim Wafaie';
-  if(n==='supporthelp0100')return 'Support (برادر)';
-  if(n==='hoseniaman19')return 'Aman Hoseni (شریک)';
+  if(n==='supporthelp0100')return 'Support';
+  if(n==='hoseniaman19')return 'Aman Hoseni';
   return n;
 }
 
@@ -1979,7 +1980,7 @@ function remRows(list,c){
   var inC=c?closedIdSet(c):{};
   return list.length?list.slice().sort(byNew).map(function(r){
     return '<button class="card rem" data-act="openRem" data-id="'+r.id+'">'+((r.settled||inC[r.id])?'<span class="rtick" title="'+esc(L('در حسابی حساب شده'))+'">'+SWCK+'</span>':'')+(r.pay==='b'?'<span class="rtick2" title="'+esc(L('پول باقی'))+'">'+SWCK+'</span>':'')+'<div class="rem-top"><span class="rno">'+L('شماره')+' '+D(r.no)+'</span><span class="ramt">'+money(r.amount)+'</span></div>'+
-      '<div class="rem-mid"><span class="pl">'+L('فرستنده')+':</span> '+esc(r.sender)+'</div><div class="rem-mid"><span class="pl">'+L('گیرنده')+':</span> '+esc(r.receiver)+'</div>'+(r.createdBy?'<div class="rem-by">'+esc(r.createdBy)+'</div>':'')+
+      '<div class="rem-mid"><span class="pl">'+L('فرستنده')+':</span> '+esc(r.sender)+'</div><div class="rem-mid"><span class="pl">'+L('گیرنده')+':</span> '+esc(r.receiver)+'</div>'+(r.createdBy?'<div class="rem-by">'+L('ثبت')+': '+esc(nm(r.createdBy))+'</div>':'')+(r.edited&&r.editedBy?'<div class="rem-by">'+L('ویرایش')+': '+esc(nm(r.editedBy))+'</div>':'')+
       '<div class="rem-bot"><span>'+(timeOf(r)?'<bdi dir="ltr">'+D(timeOf(r))+'</bdi> / ':'')+fmtDate(r.date)+'</span><span class="chips">'+(r.edited?'<span class="chip">'+L('ویرایش‌شده')+'</span>':'')+'<span class="chip">'+D(r.shares)+' '+L('بار ارسال')+'</span></span></div></button>';
   }).join(''):'<div class="empty"><b>'+L('حواله‌ای پیدا نشد')+'</b>'+L('عبارت دیگری را جستجو کنید.')+'</div>';
 }
@@ -2015,8 +2016,8 @@ V.detail=function(p){
     if(p.kind==='read')rows.splice(rows.length-1,0,[L('وضعیت پول'),(r.pay==='b'?'<b style="color:var(--bad)">'+L('باقی')+'</b>':'<b style="color:var(--ok)">'+L('پول رسید')+'</b>'+(r.payAt?' — '+fmtStamp(r.payAt):'')+(r.payBy?' — '+esc(r.payBy):''))]);
   rows.push([L('تعداد ارسال'),D(r.shares)+' '+L('بار')]);
   if(r.settled)rows.push([L('وضعیت حساب'),L('حساب‌شده')]);
-  if(r.createdBy)rows.push([L('ثبت‌شده توسط'),esc(r.createdBy)]);
-  if(r.edited)rows.push([L('ویرایش'),(r.editedAt?fmtStamp(r.editedAt):L('ویرایش‌شده'))+(r.editedBy?' — '+L('توسط')+' '+esc(r.editedBy):'')]);
+  if(r.createdBy)rows.push([L('ثبت‌شده توسط'),esc(nm(r.createdBy))]);
+  if(r.edited)rows.push([L('ویرایش'),(r.editedAt?fmtStamp(r.editedAt):L('ویرایش‌شده'))+(r.editedBy?' — '+L('توسط')+' '+esc(nm(r.editedBy)):'')]);
   return header(L('حواله')+' '+D(r.no),{back:true,actions:['<button class="ib" data-pop="1" data-act="detMenu" aria-label="'+L('منو')+'">'+I.more+'</button>']})+
   '<main><section class="card det"><div class="mu" style="font-size:13px">'+KL(p.kind)+(r.edited?' — '+L('ویرایش‌شده'):'')+'</div><div class="big">'+money(r.amount)+' <span style="font-size:15px;font-weight:500">'+L('افغانی')+'</span></div><div class="words">'+words(r.amount)+' '+L('افغانی')+'</div>'+
   '<dl class="dl">'+rows.map(function(x){if(x[0]==='@@title'){var ft=fmtGet('title');return '<div class="dsub">'+(ft.i?ft.i+' ':'')+L(ft.l)+'</div>'}return '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>'}).join('')+'</dl></section>'+
@@ -3429,7 +3430,7 @@ A.trashSheet=function(){
     var r=w.x.rec,c=w.c;
     return '<div class="card trw"><div class="trh"><b>'+esc(c.name)+' · '+KL(w.x.kind)+' · '+L('شماره')+' '+D(esc(r.no))+'</b><span class="ramt">'+money(r.amount)+'</span></div>'+
       '<div class="tri">'+esc(r.sender)+' ← '+esc(r.receiver)+'</div>'+
-      '<div class="tri">'+L('حذف شد')+': '+fmtStamp(w.x.deletedAt)+(w.x.deletedBy?' — '+L('توسط')+' '+esc(w.x.deletedBy):'')+'</div>'+
+      '<div class="tri">'+L('حذف شد')+': '+fmtStamp(w.x.deletedAt)+(w.x.deletedBy?' — '+L('توسط')+' '+esc(nm(w.x.deletedBy)):'')+'</div>'+
       (r.settled?'<div class="trs">✓ '+L('در حسابی حساب شده است')+'</div>':'')+
       '<div class="btns" style="margin-top:10px"><button class="btn pri" data-act="trashRestore" data-c="'+esc(c.id)+'" data-id="'+esc(w.x.id)+'">'+L('برگرداندن')+'</button><button class="btn dng" data-act="trashPurge" data-c="'+esc(c.id)+'" data-id="'+esc(w.x.id)+'">'+L('حذف همیشگی')+'</button></div></div>';
   }).join('');
@@ -3963,7 +3964,7 @@ function histHTML(offNote){
   var l=histAll();
   return '<h2 class="mh">'+L('تاریخچهٔ کارها')+'</h2><p class="mu" style="margin:0 6px 12px">'+L('هر کاری که هر کس در برنامه انجام داده، اینجا ثبت می‌شود. فقط مدیر این بخش را می‌بیند.')+(offNote?' <b>'+offNote+'</b>':'')+'</p>'+
   (l.length?'<div class="sgrp" id="histList">'+l.slice(0,300).map(function(e){
-    return '<div class="au" style="display:block;padding:12px 14px"><div style="font-size:12px;color:var(--mu)">'+esc(histTime(e.t))+'</div><div style="margin-top:4px;line-height:1.8"><b>'+esc(e.u||'—')+'</b> '+esc(e.x)+'</div></div>'}).join('')+'</div>':'<div class="empty"><b>'+L('هنوز چیزی ثبت نشده')+'</b>'+L('از این به بعد هر تغییر اینجا نوشته می‌شود.')+'</div>');
+    return '<div class="au" style="display:block;padding:12px 14px"><div style="font-size:12px;color:var(--mu)">'+esc(histTime(e.t))+'</div><div style="margin-top:4px;line-height:1.8"><b>'+esc(nm(e.u)||'—')+'</b> '+esc(e.x)+'</div></div>'}).join('')+'</div>':'<div class="empty"><b>'+L('هنوز چیزی ثبت نشده')+'</b>'+L('از این به بعد هر تغییر اینجا نوشته می‌شود.')+'</div>');
 }
 A.histView=function(){
   if(!ME.admin)return;
