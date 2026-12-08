@@ -957,9 +957,10 @@ function load(){
   return blank();
 }
 var db=load();
+var histPrev=null;try{histReset()}catch(e){}
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){storageOk=false}
-  if(!applyingRemote)cloudPush();
+  if(!applyingRemote){try{histCheck()}catch(e){}cloudPush()}else{try{histReset()}catch(e){}}
 }
 function co(id){return db.companies.find(function(c){return c.id===id})}
 function pa(id){return (db.personal||[]).find(function(a){return a.id===id})}
@@ -1033,7 +1034,7 @@ var ACTPERM={};
   g('lockset','lockSheet lockSetOff lockSetPin lockSetWebauthn lockSavePin guardToggle');
   g('theme','themeSheet setTheme setDigits setDateFmt setLang');
   g('threshold','thresholdSheet saveThreshold');
-  g('admin','trashSheet trashRestore trashPurge toggleSettled folderLogin cloudSheet accountInfo cloudSetup saveCloudCfg encSetup encSetupGo encOff encOffGo encForgot encForgotGo cloudDisconnect adminPanel adminUser permToggle permAll adminKick adminAllow');
+  g('admin','trashSheet trashRestore trashPurge toggleSettled folderLogin cloudSheet accountInfo cloudSetup saveCloudCfg encSetup encSetupGo encOff encOffGo encForgot encForgotGo cloudDisconnect adminPanel histView adminUser permToggle permAll adminKick adminAllow');
   g(['addCo','hesabi','delCo','backup','export','theme','threshold','lockset','addrNums','fmt'],'coMenu');
 })();
 function accKey(e){return String(e||'').toLowerCase().replace(/[^a-z0-9]/g,'_')}
@@ -1085,6 +1086,7 @@ function startAccessSync(){
   stopAccessSync();
   if(!fb.db||window.__TESTMODE)return;
   accUnsub=fb.db.collection('hawala_shared').doc('access').onSnapshot(function(snap){
+    if(!snap.exists&&snap.metadata&&snap.metadata.fromCache)return;
     var old=myPermSig();
     if(ME.admin&&snap.exists){
       var raw=(snap.data()||{}).users||{};
@@ -1120,7 +1122,7 @@ function enterApp(email){
     closeSheet();stack=[{v:'home'}];render();
   }
   if(fb.db&&!window.__TESTMODE){
-    fb.db.collection('hawala_shared').doc('access').get().then(function(sn){ACC=cleanAcc(sn.exists?sn.data():{});accCache();finish()},function(){accLoad();finish()});
+    fb.db.collection('hawala_shared').doc('access').get().then(function(sn){if(sn.exists||!(sn.metadata&&sn.metadata.fromCache)){ACC=cleanAcc(sn.exists?sn.data():{});accCache()}else accLoad();finish()},function(){accLoad();finish()});
   }else{accLoad();finish()}
 }
 function applyPerms(root){
@@ -1341,7 +1343,8 @@ function applyTomb(x){
   }
   return ch;
 }
-function applyCloudData(data,pre){
+function applyCloudData(data,pre){var __r=applyCloudData0(data,pre);try{histReset()}catch(e){}return __r}
+function applyCloudData0(data,pre){
   var recs=data.recs||{},dels=data.dels||{},changed=false,list=[];
   /* one-time import from the old single-blob format */
   if(data.payload&&!Object.keys(recs).length&&!Object.keys(dels).length){
@@ -1435,9 +1438,19 @@ var cloudRetryT=0,cloudRetryShown=false;
 window.addEventListener('online',function(){
   if(!fb.auth){initCloud();return}
   toast('اینترنت وصل شد؛ همگام‌سازی...');
-  if(fb.user){if(!fb.unsub)startCloudSync();cloudPush()}
+  if(fb.user){if(!fb.unsub)startCloudSync();cloudPush();histFlush()}
 });
 window.addEventListener('offline',function(){toast('اینترنت قطع شد؛ اطلاعات روی گوشی ذخیره می‌شود')});
+function syncNow(){
+  try{
+    if(!fb.auth){if(navigator.onLine!==false)initCloud();return}
+    if(fb.user){if(!fb.unsub)startCloudSync();if(ME.admin&&!accUnsub)startAccessSync();cloudPush();histFlush()}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(syncNow,300)});
+window.addEventListener('pageshow',function(){setTimeout(syncNow,300)});
+window.addEventListener('focus',function(){setTimeout(syncNow,300)});
+setInterval(function(){if(!document.hidden&&navigator.onLine!==false)syncNow()},30000);
   var CURS={TJS:'سامانی',AFN:'افغانی'};
   var CV='AFN';
   function curName(c){return L(CURS[c==='TJS'?'TJS':'AFN'])}
@@ -1586,6 +1599,7 @@ delCo:{i:'trash',c:'#ef4444',s:'حذف همیشگی حساب'},
 delPers:{i:'trash',c:'#ef4444',s:'حذف همیشگی حساب'},
 trashSheet:{i:'trash',c:'#ef4444',s:'حواله‌های حذف‌شده؛ برگرداندن'},
 adminPanel:{i:'key',c:'#ef4444',s:'کاربران، اجازه‌ها و اخراج'},
+histView:{i:'edit',c:'#8b5cf6',s:'هر کاری که کاربران انجام داده‌اند'},
 logoutApp:{i:'plug',c:'#64748b',s:'خروج و ورود با ایمیل دیگر'}
 };
 function openMenu(items,title){
@@ -2459,7 +2473,7 @@ A.togglePSearch=function(){
   render();var q=$('#pq');if(q)q.focus();
 };
 A.setCV=function(el){CV=el.dataset.c==='TJS'?'TJS':'AFN';try{localStorage.setItem('hawalabase_cv',CV)}catch(e){}render()};
-A.openPending=function(el){go('pending',{cid:(el&&el.dataset&&el.dataset.cid)||''})};
+A.openPending=function(el){closeSheet();go('pending',{cid:(el&&el.dataset&&el.dataset.cid)||''})};
 function setPay(r,val){r.pay=val;r.payAt=val==='r'?nowISO():'';r.payBy=val==='r'?currentUserLabel():'';r.updatedAt=nowISO()}
 A.payDone=function(el){if(!can('payRem'))return;var c=co(el.dataset.cid),r=c&&c.read.find(function(x){return x.id===el.dataset.id});if(!r)return;setPay(r,'r');save();render();toast(L('پول رسید شد ✓'))};
 A.togglePay=function(){if(!can('payRem'))return;var x=curRem();if(!x.r)return;setPay(x.r,x.r.pay==='b'?'r':'b');save();render()};
@@ -2485,7 +2499,7 @@ function commonItems(noBackup){
 A.homeMenu=function(){
   ui.addrTab='addr';
   openMenu([
-    (ME.admin?[{a:'adminPanel',t:'ورود مدیر'}]:[]).concat(canAll()?[{a:'trashSheet',t:'سطل زباله'}]:[]),
+    (ME.admin?[{a:'adminPanel',t:'ورود مدیر'},{a:'histView',t:'تاریخچه'}]:[]).concat(canAll()?[{a:'trashSheet',t:'سطل زباله'}]:[]),
     (deferredInstall?[{a:'installApp',t:'نصب برنامه روی گوشی'}]:[]).concat([{a:'folderLogin',t:'ورود'},{a:'folderEdits',t:'ویرایش‌ها'}]),
     commonItems(),
     ME.email?[{a:'logoutApp',t:'خروج از حساب'}]:[]
@@ -3221,6 +3235,11 @@ A.allMonths=function(){
 };
 A.barTip=function(el){toast(el.dataset.tip)};
 A.closeMonth=function(){
+  var pc=co(stack[stack.length-1].id);
+  if(pc&&pendOf(pc)>0){
+    openSheet('<h2>'+L('پول باقی را پرداخت نمایید')+'</h2><p class="mu">'+L('در این حساب هنوز پول باقی مانده است. تا پول باقی رسید نشود، «حسابی» انجام نمی‌شود.')+'</p><div class="card" style="text-align:center;margin:10px 0"><b style="color:var(--bad);font-size:22px">'+money(pendOf(pc))+'</b> <small>'+curName('AFN')+'</small></div><div class="btns"><button class="btn pri" data-act="openPending" data-cid="'+pc.id+'">'+L('دیدن پول باقی')+'</button><button class="btn" data-act="closeSheet">'+L('بستن')+'</button></div>');
+    return;
+  }
   var c=co(stack[stack.length-1].id);
   function cutISO(){return '9999-12-31'}
   openSheet('<h2>'+L('حسابی')+' '+D(nextSeq(c))+'</h2><p class="mu">'+L('همهٔ حواله‌هایی که هنوز در حسابیِ قبلی نیامده‌اند، تا همین الان، یک‌جا ذخیره می‌شوند. حسابیِ قبلی به این اضافه نمی‌شود و حواله‌ها حذف نمی‌شوند.')+'</p>'+
@@ -3249,6 +3268,7 @@ function makeBatch(c,pr,pp,note){
 A.doClose=function(){
   clearErrs();
   var c=co(stack[stack.length-1].id),cut='9999-12-31';
+  if(c&&pendOf(c)>0){closeSheet();A.closeMonth();return}
     var pr=openPool(c,'read',cut),pp=openPool(c,'paid',cut);
   if(!pr.length&&!pp.length){toast(L('حوالهٔ بسته‌نشده‌ای نیست.'));return}
   var note=($('#cm_note')||{}).value||'',rt=calc(pr),pt=calc(pp),diff=rt.total-pt.total;
@@ -3436,8 +3456,9 @@ function userList(){
   return Object.keys(ACC.users).map(function(k){var u=ACC.users[k];u.k=k;return u}).filter(function(u){return u.email!==ADMIN}).sort(function(a,b){return String(b.lastAt).localeCompare(String(a.lastAt))});
 }
 A.adminPanel=function(){
-  var us=userList();
-  var h='<h2 class="mh">'+L('ورود مدیر')+'</h2><p class="mu" style="margin:0 6px 12px">'+L('کاربرانی که با ایمیل وارد برنامه شده‌اند. روی ایمیل بزنید تا اجازه‌هایش را ببینید و تغییر دهید.')+'</p>'+
+  accLoad();var us=userList();
+  var offl=(navigator.onLine===false||!fb.user);
+  var h='<h2 class="mh">'+L('ورود مدیر')+'</h2><p class="mu" style="margin:0 6px 12px">'+L('کاربرانی که با ایمیل وارد برنامه شده‌اند. روی ایمیل بزنید تا اجازه‌هایش را ببینید و تغییر دهید.')+'</p>'+(offl?'<p class="mu" style="margin:0 6px 12px;color:#f59e0b">'+L('آفلاین هستید؛ آخرین فهرستِ ذخیره‌شده نشان داده می‌شود.')+'</p>':'')+
     '<div class="sgrp"><div class="au"><span class="av" style="background:#22c55e">★</span><span style="flex:1;min-width:0"><span class="em">'+esc(ME.email||ADMIN)+'</span><small style="color:#22c55e">'+L('مدیر — همه چیز آزاد است')+'</small></span></div></div>';
   if(!us.length)h+='<div class="empty"><b>'+L('هنوز کاربر دیگری وارد نشده')+'</b>'+L('وقتی پدر یا برادرتان با نسخهٔ جدید وارد شوند، اینجا دیده می‌شوند.')+'</div>';
   else h+='<div class="sl">'+L('کاربران')+'</div><div class="sgrp">'+us.map(function(u){
@@ -3833,6 +3854,129 @@ if(cloudEnabled()){
 }
 render();
 if(cloudEnabled())initCloud();
+/* ===== تاریخچهٔ کارها (فقط مدیر می‌بیند) ===== */
+var HIST_Q='hawalabase_histq_v1',HIST_C='hawalabase_histc_v1';
+function hrem(r){return {no:r.no||'',date:r.date||'',sender:r.sender||'',receiver:r.receiver||'',amount:r.amount||0,place:r.place||'',notes:r.notes||'',phone:r.phone||'',custPhone:r.custPhone||'',misc:r.misc||'',pay:r.pay||'',settled:r.settled?1:0}}
+function hsnap(){
+  var m={};
+  db.companies.forEach(function(c){
+    m['co|'+c.id]={k:'co',n:c.name,note:c.note||'',id:c.id};
+    ['read','paid'].forEach(function(kd){(c[kd]||[]).forEach(function(r){m['rm|'+c.id+'|'+kd+'|'+r.id]={k:'rm',cid:c.id,c:c.name,kd:kd,r:hrem(r)}})});
+    (c.trash||[]).forEach(function(t){m['tr|'+c.id+'|'+t.id]={k:'tr',cid:c.id,c:c.name,kd:t.kind,r:hrem(t.rec||{})}});
+    (c.closed||[]).forEach(function(x){m['cl|'+c.id+'|'+x.id]={k:'cl',cid:c.id,c:c.name,seq:x.seq}});
+  });
+  (db.addrs||[]).forEach(function(a){m['ad|'+a.n]={k:'ad',n:a.n}});
+  (db.nums||[]).forEach(function(a){m['nu|'+a.id]={k:'nu',n:a.n,l:a.l}});
+  m['set']={k:'set',myName:db.myName||'',fmt:JSON.stringify(db.fmt||{}),dateFmt:db.dateFmt,digits:db.digits,lang:db.lang};
+  return m;
+}
+function histReset(){histPrev=hsnap()}
+var HF={no:'نمبر',date:'تاریخ',sender:'فرستنده',receiver:'گیرنده',amount:'مبلغ',place:'محل پرداخت',notes:'توضیحات',phone:'شماره',custPhone:'شمارهٔ مشتری',misc:'نمبر متفرقه'};
+function hKind(kd){return kd==='paid'?'پرداختی':'خوانده‌گی'}
+function hRem(o){return 'حوالهٔ '+hKind(o.kd)+' نمبر '+(o.r.no||'—')+' ('+(o.r.sender||'—')+' ← '+(o.r.receiver||'—')+') در حساب «'+o.c+'»'}
+function hdiff(a,b){
+  var out=[],k;
+  var goneCo={};
+  Object.keys(a).forEach(function(k){if(a[k].k==='co'&&!b[k])goneCo[a[k].id]=1});
+  Object.keys(b).forEach(function(k){
+    var n=b[k],o=a[k];
+    if(n.k==='co'){
+      if(!o)out.push('حساب «'+n.n+'» را ساخت');
+      else{
+        if(o.n!==n.n)out.push('نام حساب «'+o.n+'» را به «'+n.n+'» تغییر داد');
+        if(o.note!==n.note)out.push('توضیح حساب «'+n.n+'» را ویرایش کرد');
+      }
+    }else if(n.k==='rm'){
+      if(!o){
+        var tk='tr|'+n.cid+'|'+k.split('|')[3];
+        out.push(a[tk]&&!b[tk]?hRem(n)+' را از سطل زباله برگرداند':hRem(n)+' را به مبلغ '+n.r.amount.toLocaleString('en-US')+' ثبت کرد');
+      }else{
+        var ch=[];Object.keys(HF).forEach(function(f){if(String(o.r[f])!==String(n.r[f])){
+          ch.push(HF[f]+((f==='amount'||f==='no'||f==='place'||f==='sender'||f==='receiver')?' از «'+o.r[f]+'» به «'+n.r[f]+'»':''))}});
+        if(ch.length)out.push(hRem(n)+' را ویرایش کرد ('+ch.join('، ')+')');
+        if(o.r.pay!==n.r.pay)out.push('پولِ '+hRem(n)+(n.r.pay==='r'?' را «رسید» کرد':' را به «باقی» برگرداند'));
+        if(o.r.settled!==n.r.settled)out.push(hRem(n)+(n.r.settled?' را «حساب‌شده» علامت زد':': علامت «حساب‌شده» را برداشت'));
+      }
+    }else if(n.k==='tr'){
+      if(!o&&!goneCo[n.cid])out.push(hRem(n)+' را حذف کرد (به سطل زباله رفت)');
+    }else if(n.k==='cl'){
+      if(!o)out.push('حسابی شمارهٔ '+(n.seq||'')+' را در حساب «'+n.c+'» بست');
+    }else if(n.k==='ad'){
+      if(!o)out.push('آدرس «'+n.n+'» را ثبت کرد');
+    }else if(n.k==='nu'){
+      if(!o)out.push('شمارهٔ «'+n.l+' — '+n.n+'» را ثبت کرد');
+      else if(o.n!==n.n||o.l!==n.l)out.push('شمارهٔ «'+o.l+' — '+o.n+'» را به «'+n.l+' — '+n.n+'» تغییر داد');
+    }else if(n.k==='set'&&o){
+      if(o.myName!==n.myName)out.push('نام شرکت را از «'+o.myName+'» به «'+n.myName+'» تغییر داد');
+      if(o.fmt!==n.fmt)out.push('متن اشتراک را ویرایش کرد');
+      if(o.dateFmt!==n.dateFmt)out.push('نوع تاریخ را به '+(n.dateFmt==='greg'||n.dateFmt==='gregorian'?'میلادی':'شمسی')+' تغییر داد');
+      if(o.digits!==n.digits)out.push('نوع اعداد را تغییر داد');
+      if(o.lang!==n.lang)out.push('زبان برنامه را تغییر داد');
+    }
+  });
+  Object.keys(a).forEach(function(k){
+    var o=a[k];if(b[k])return;
+    if(o.k==='co')out.push('حساب «'+o.n+'» را با همهٔ حواله‌هایش حذف کرد');
+    else if(o.k==='rm'){var tk='tr|'+o.cid+'|'+k.split('|')[3];if(!b[tk]&&!goneCo[o.cid])out.push(hRem(o)+' را برای همیشه حذف کرد')}
+    else if(o.k==='tr'){var rk='rm|'+o.cid+'|'+o.kd+'|'+k.split('|')[2];if(!b[rk]&&!goneCo[o.cid])out.push(hRem(o)+' را از سطل زباله برای همیشه پاک کرد')}
+    else if(o.k==='cl'&&!goneCo[o.cid])out.push('حسابی شمارهٔ '+(o.seq||'')+' را در حساب «'+o.c+'» برگرداند/حذف کرد');
+    else if(o.k==='ad')out.push('آدرس «'+o.n+'» را حذف کرد');
+    else if(o.k==='nu')out.push('شمارهٔ «'+o.l+' — '+o.n+'» را حذف کرد');
+  });
+  return out;
+}
+function histQGet(){try{return JSON.parse(localStorage.getItem(HIST_Q)||'[]')}catch(e){return []}}
+function histQSet(q){try{localStorage.setItem(HIST_Q,JSON.stringify(q.slice(-500)))}catch(e){}}
+function histCheck(){
+  if(!histPrev){histReset();return}
+  var now=hsnap(),list=hdiff(histPrev,now);histPrev=now;
+  if(!list.length)return;
+  var q=histQGet(),u=currentUserLabel()||'کاربر',t=nowISO();
+  list.forEach(function(x,i){q.push({id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,t:t,u:u,e:ME.email||'',x:x})});
+  histQSet(q);histFlush();
+}
+var histBusy=false;
+function histFlush(){
+  if(histBusy||!fb.db||!fb.user||window.__TESTMODE)return;
+  var q=histQGet();if(!q.length)return;
+  var up={};q.forEach(function(e){up[e.id]={t:e.t,u:e.u,e:e.e,x:e.x}});
+  histBusy=true;
+  fb.db.collection('hawala_shared').doc('history').set(up,{merge:true}).then(function(){
+    histBusy=false;var ids={};q.forEach(function(e){ids[e.id]=1});
+    histQSet(histQGet().filter(function(e){return !ids[e.id]}));
+  },function(){histBusy=false});
+}
+function histAll(){
+  var c=[];try{c=JSON.parse(localStorage.getItem(HIST_C)||'[]')}catch(e){}
+  var seen={},o=[];
+  c.concat(histQGet()).forEach(function(e){if(e&&e.id&&!seen[e.id]){seen[e.id]=1;o.push(e)}});
+  return o.sort(function(a,b){return String(b.t).localeCompare(String(a.t))});
+}
+function histTime(iso){
+  var d=new Date(iso);if(isNaN(d))return '';
+  var p=function(n){return (n<10?'0':'')+n};
+  return fmtDate(d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()))+' — '+D(p(d.getHours())+':'+p(d.getMinutes()));
+}
+function histHTML(offNote){
+  var l=histAll();
+  return '<h2 class="mh">'+L('تاریخچهٔ کارها')+'</h2><p class="mu" style="margin:0 6px 12px">'+L('هر کاری که هر کس در برنامه انجام داده، اینجا ثبت می‌شود. فقط مدیر این بخش را می‌بیند.')+(offNote?' <b>'+offNote+'</b>':'')+'</p>'+
+  (l.length?'<div class="sgrp" id="histList">'+l.slice(0,300).map(function(e){
+    return '<div class="au" style="display:block;padding:12px 14px"><div style="font-size:12px;color:var(--mu)">'+esc(histTime(e.t))+'</div><div style="margin-top:4px;line-height:1.8"><b>'+esc(e.u||'—')+'</b> '+esc(e.x)+'</div></div>'}).join('')+'</div>':'<div class="empty"><b>'+L('هنوز چیزی ثبت نشده')+'</b>'+L('از این به بعد هر تغییر اینجا نوشته می‌شود.')+'</div>');
+}
+A.histView=function(){
+  if(!ME.admin)return;
+  openFull(histHTML(fb.db&&fb.user&&navigator.onLine!==false?'':L('(آفلاین: آخرین فهرست ذخیره‌شده)')));
+  if(!fb.db||!fb.user||window.__TESTMODE)return;
+  fb.db.collection('hawala_shared').doc('history').get().then(function(sn){
+    var d=sn.exists?sn.data():{},arr=Object.keys(d).map(function(k){var x=d[k]||{};return {id:k,t:x.t,u:x.u,e:x.e,x:x.x}}).filter(function(e){return e.t&&e.x});
+    arr.sort(function(a,b){return String(b.t).localeCompare(String(a.t))});
+    try{localStorage.setItem(HIST_C,JSON.stringify(arr.slice(0,1500)))}catch(e){}
+    if(arr.length>3000){var del={};arr.slice(2500).forEach(function(e){del[e.id]=firebase.firestore.FieldValue.delete()});fb.db.collection('hawala_shared').doc('history').update(del).catch(function(){})}
+    var box=document.getElementById('histList');
+    if(box||document.querySelector('.mh')){openFull(histHTML(''))}
+  },function(){});
+};
+
 /*@@HOOK@@*/
 (function(){
   var s=document.getElementById('splash');
