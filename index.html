@@ -986,30 +986,30 @@ function isAllowed(e){return ALLOWED.indexOf(String(e||'').toLowerCase())>-1}
 var ACC_KEY='hawalabase_access_v1',ME_KEY='hawalabase_me_v1',FAIL_KEY='hawalabase_fails_v1';
 var ME={email:'',admin:false},ACC={users:{}},gateNote='',accUnsub=null;
 var PERMS=[
- {k:'search',e:'🔍',t:'جستجو'},
- {k:'addRem',e:'➕',t:'ثبت حواله'},
- {k:'editRem',e:'✏️',t:'ویرایش حواله'},
- {k:'delRem',e:'🗑',t:'حذف حواله'},
- {k:'shareRem',e:'📤',t:'اشتراک‌گذاری حواله'},
- {k:'hesabi',e:'🧾',t:'حسابی (بستن حساب)'},
- {k:'chart',e:'📊',t:'نمودار ماهانه'},
- {k:'personal',e:'👤',t:'حساب‌های شخصی'},
- {k:'addCo',e:'🏛',t:'افزودن و ویرایش حساب شرکت'},
- {k:'delCo',e:'❌',t:'حذف حساب شرکت'},
- {k:'backup',e:'💾',t:'پشتیبان‌گیری و بازیابی'},
- {k:'export',e:'📄',t:'خروجی CSV و گزارش PDF'},
- {k:'addrNums',e:'📍',t:'ویرایش آدرس‌ها و شماره‌ها'},
- {k:'fmt',e:'📝',t:'ویرایش متن اشتراک'},
- {k:'lockset',e:'🔐',t:'تأیید هویت (قفل برنامه)'},
- {k:'theme',e:'🎨',t:'تم و نمایش'},
- {k:'threshold',e:'🔔',t:'آستانهٔ پیگیری'}
+ {k:'search',e:'🔍',t:'جستجو',d:'کاربر می‌تواند در حواله‌ها و حساب‌ها جستجو کند.'},
+ {k:'addRem',e:'➕',t:'ثبت حواله',d:'می‌تواند حوالهٔ تازه ثبت کند.'},
+ {k:'editRem',e:'✏️',t:'ویرایش حواله',d:'می‌تواند حواله‌های ثبت‌شده را ویرایش کند.'},
+ {k:'delRem',e:'🗑',t:'حذف حواله',d:'می‌تواند حواله را حذف کند (به سطل زباله می‌رود).'},
+ {k:'shareRem',e:'📤',t:'اشتراک‌گذاری حواله',d:'می‌تواند حواله را اشتراک بگذارد، کپی کند و رسید بگیرد.'},
+ {k:'payRem',e:'💰',t:'رسید کردن پول',d:'می‌تواند پول حوالهٔ خوانده‌گی را «رسید» یا دوباره «باقی» کند.'},
+ {k:'hesabi',e:'🧾',t:'حسابی (بستن حساب)',d:'می‌تواند «حسابی» بزند و حسابی‌های قبلی را ببیند.'},
+ {k:'chart',e:'📊',t:'نمودار ماهانه',d:'نمودار پله‌ای و ماهانه را می‌بیند.'},
+ {k:'addCo',e:'🏛',t:'افزودن و ویرایش حساب شرکت',d:'می‌تواند حساب شرکت جدید بسازد و ویرایش کند.'},
+ {k:'delCo',e:'❌',t:'حذف حساب شرکت',d:'می‌تواند یک حساب شرکت را کاملاً حذف کند.'},
+ {k:'backup',e:'💾',t:'پشتیبان‌گیری و بازیابی',d:'می‌تواند پشتیبان بگیرد و اطلاعات را بازیابی کند.'},
+ {k:'export',e:'📄',t:'خروجی CSV و گزارش PDF',d:'می‌تواند فایل CSV و گزارش PDF بگیرد.'},
+ {k:'addrNums',e:'📍',t:'ویرایش آدرس‌ها و شماره‌ها',d:'می‌تواند آدرس‌ها و شماره‌های ثبت‌شده را اضافه، ویرایش و حذف کند.'},
+ {k:'fmt',e:'📝',t:'ویرایش متن اشتراک',d:'می‌تواند شکل متن اشتراک را عوض کند.'},
+ {k:'lockset',e:'🔐',t:'تأیید هویت (قفل برنامه)',d:'می‌تواند قفل برنامه (رمز یا اثر انگشت) بگذارد.'},
+ {k:'theme',e:'🎨',t:'تم و نمایش',d:'می‌تواند رنگ برنامه (تم) را فقط برای خودش عوض کند. عدد، زبان و تاریخ همیشه فقط دست مدیر است.'},
+ {k:'threshold',e:'🔔',t:'آستانهٔ پیگیری',d:'می‌تواند مبلغ و روزهای «نیاز به پیگیری» را تنظیم کند.'}
 ];
 var ACTPERM={};
 (function(){
   function g(p,l){l.split(' ').forEach(function(a){ACTPERM[a]=p})}
   g('search','toggleSearch toggleListSearch togglePSearch');
   g('addRem','newRem');g('editRem','editRem');g('delRem','delRem');
-  g(['editRem','delRem'],'detMenu');
+  g(['editRem','delRem','payRem'],'detMenu');g('payRem','togglePay payDone');
   g('shareRem','share copyShare printReceipt dlReceiptImg');
   g('hesabi','closeMonth doClose openClosed openClosedItem undoClosed copyClosed delClosed orphanMake orphanFree editClosedNote saveClosedNote');
   g('chart','allMonths');
@@ -1156,7 +1156,7 @@ function clearCloudDeleted(t,c,i){var k=entKey(t,c||'',i);db.cloudDeleted=(db.cl
 function tombOf(k){return (db.cloudDeleted||[]).find(function(x){return x.k===k})||null}
 function allEntities(d,withSettings){
   var m={};
-  if(withSettings)m[entKey('settings','','s')]={t:'settings',c:'',i:'s',u:d.settingsUpdatedAt||'',data:{debtThreshold:d.debtThreshold,inactiveDays:d.inactiveDays,addrs:d.addrs||[],nums:d.nums||[],fmt:d.fmt||{ov:{},extra:[],order:[]},myName:d.myName||'',dateFmt:d.dateFmt==='greg'?'greg':'jalali'}};
+  if(withSettings)m[entKey('settings','','s')]={t:'settings',c:'',i:'s',u:d.settingsUpdatedAt||'',data:{debtThreshold:d.debtThreshold,inactiveDays:d.inactiveDays,addrs:d.addrs||[],nums:d.nums||[],fmt:d.fmt||{ov:{},extra:[],order:[]},myName:d.myName||'',dateFmt:d.dateFmt==='greg'?'greg':'jalali',digits:d.digits==='en'?'en':'fa',lang:d.lang==='en'?'en':'fa'}};
   d.companies.forEach(function(c){
     m[entKey('company','',c.id)]={t:'company',c:'',i:c.id,u:tsOf(c),data:{id:c.id,name:c.name,note:c.note,pinned:!!c.pinned,createdAt:c.createdAt}};
     ['read','paid'].forEach(function(k){c[k].forEach(function(r){m[entKey(k,c.id,r.id)]={t:k,c:c.id,i:r.id,u:tsOf(r),data:r}})});
@@ -1272,6 +1272,8 @@ function applyEntity(e){
       if(x.fmt&&typeof x.fmt==='object')db.fmt=cleanFmt(x.fmt);
         if(typeof x.myName==='string')db.myName=x.myName.slice(0,60);
         if(x.dateFmt==='greg'||x.dateFmt==='jalali')db.dateFmt=x.dateFmt;
+        if(x.digits==='en'||x.digits==='fa')db.digits=x.digits;
+        if(x.lang==='en'||x.lang==='fa')db.lang=x.lang;
       db.settingsUpdatedAt=e.u;return true;
     }
     return false;
@@ -1441,6 +1443,7 @@ window.addEventListener('offline',function(){toast('اینترنت قطع شد؛
     db.companies.forEach(function(c){c.read.forEach(function(r){if(r.pay==='b'){o.AFN.n++;o.AFN.t+=r.amount}})});
     return o;
   }
+  function pendBtn(c){var n=c.read.filter(function(r){return r.pay==='b'}).length;return '<button class="card pendc" data-act="openPending" data-cid="'+c.id+'" style="margin:0 0 12px"><div class="pt">'+L('پول باقی')+' ‹</div><div><b>'+money(pendOf(c))+'</b> <small class="cu">'+curName('AFN')+'</small>'+(n?'<small style="display:block">'+D(n)+' '+L('حواله')+'</small>':'')+'</div></button>'}
   function pendCard(){
     if(!db.companies.length)return '';
     var o=pendTotals().AFN;
@@ -1548,6 +1551,8 @@ plug:'<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'
 };
 var MI={
+folderLogin:{i:'user',c:'#14b8a6',s:'ابری، حساب کاربری و ورود'},
+folderEdits:{i:'edit',c:'#f59e0b',s:'آدرس‌ها، شماره‌ها و متن اشتراک'},
 backupsHub:{i:'archive',c:'#16a34a',s:'پشتیبان، گزارش PDF، CSV و JSON'},
 dlBackup:{i:'archive',c:'#06b6d4',s:'ذخیرهٔ همهٔ اطلاعات در یک فایل'},
 addrSheet:{i:'pin',c:'#f97316',s:'اضافه، ویرایش و حذف آدرس‌ها'},
@@ -1851,7 +1856,7 @@ function backupNote(){
   return '<div class="note no-print">'+txt+'<br><button class="btn" data-act="backupSheet">'+L('پشتیبان‌گیری')+'</button></div>';
 }
 function homeTabs(){
-  if(!can('personal'))return '';
+  return '';
   return '<div class="tabs no-print"><button class="'+(ui.tab==='company'?'on':'')+'" data-act="setTab" data-t="company">'+L('حساب‌های شرکت‌ها')+'</button><button class="'+(ui.tab==='personal'?'on':'')+'" data-act="setTab" data-t="personal">'+L('حساب‌های شخصی')+'</button></div>';
 }
 function persBal(a){return a.tx.reduce(function(t,x){return t+(x.type==='sub'?-x.amount:x.amount)},0)}
@@ -1881,7 +1886,7 @@ V.home=function(){
     '<main>'+homeTabs()+(storageOk?'':'<div class="note warn">'+L('ذخیره‌سازی این مرورگر فعال نیست؛ با بستن صفحه اطلاعات پاک می‌شود. حتماً پشتیبان بگیرید.')+'</div>')+
     backupNote()+
     (ui.searchOpen?'<div class="field search"><input id="q" type="search" placeholder="'+L('جستجوی حساب یا حواله')+'" value="'+esc(ui.q)+'" autocomplete="off"></div>':'')+
-    (ui.searchOpen?'':curBar()+dashCard()+pendCard())+
+    (ui.searchOpen?'':dashCard())+
     '<div id="clist">'+companyCards(ui.searchOpen?ui.q:'')+remGlobalResults(ui.searchOpen?ui.q:'')+'</div></main>'+
     '<button class="fab no-print" data-act="addCo" aria-label="'+L('افزودن حساب')+'">'+I.plus+'</button>';
 };
@@ -1923,7 +1928,7 @@ V.pending=function(p){
   '<div class="card sumbar vs"><div class="sb1"><small>'+L('پول باقی')+' ('+curName(CV)+')</small><b>'+money(tot)+'</b></div><div class="sb2"><small>'+L('تعداد')+'</small><b>'+D(items.length)+'</b></div></div>'+
   (items.length?'<div class="stack">'+items.map(function(x){
     return '<div class="card rem pendrow"><button class="plain" data-act="openRemFrom" data-cid="'+x.c.id+'" data-kind="read" data-id="'+x.r.id+'"><div class="rem-top"><span class="rno">'+esc(x.c.name)+' — '+L('شماره')+' '+D(x.r.no)+'</span><span class="ramt">'+amtH(x.r)+'</span></div><div class="rem-mid">'+esc(x.r.receiver)+'</div><div class="rem-bot"><span>'+fmtDate(x.r.date)+'</span></div></button>'+
-      '<button class="btn pri paybtn" data-act="payDone" data-cid="'+x.c.id+'" data-id="'+x.r.id+'">'+L('رسید شد ✓')+'</button></div>';
+      (can('payRem')?'<button class="btn pri paybtn" data-act="payDone" data-cid="'+x.c.id+'" data-id="'+x.r.id+'">'+L('رسید شد ✓')+'</button>':'')+'</div>';
   }).join('')+'</div>':'<div class="empty"><b>'+L('هیچ پولی باقی نیست')+'</b></div>')+'</main>';
 };
 V.company=function(p){
@@ -1959,6 +1964,7 @@ V.list=function(p){
   var list=q?full.filter(function(r){return norm(r.sender+' '+r.receiver+' '+r.no+' '+r.place+' '+r.notes+' '+r.fatherName).indexOf(norm(q))>-1}):full;
   return header((db.lang==='en'?'Remittances — ':'حواله‌های ')+KL(p.kind),{back:true,actions:['<button class="ib" data-act="toggleListSearch" aria-label="'+L('جستجو')+'">'+I.search+'</button>']})+
   '<main><div class="card sumbar vs"><div class="sb1"><small>'+L('جمع مبلغ (افغانی)')+'</small><b class="hs-ind">'+money(t.total)+'</b></div><div class="hs-sub" style="text-align:end;margin:-2px 0 8px;line-height:1.7;color:#3390ec">'+(t.total>0?words(t.total):L('صفر'))+' '+L('افغانی')+'</div><div class="sb2"><small>'+L('تعداد')+'</small><b class="hs-ind">'+D(t.count)+'</b></div></div>'+
+  (p.kind==='read'?pendBtn(c):'')+
   (ui.listSearchOpen?'<div class="field search"><input id="lq" type="search" placeholder="'+L('جستجو در این لیست')+'" value="'+esc(ui.listQ)+'" autocomplete="off"></div>':'')+
   '<div id="rlist">'+(full.length?remRows(list,c):'<div class="empty"><b>'+L('حواله‌ای ثبت نشده')+'</b>'+L('با «ثبت حواله» اولین مورد را اضافه کنید.')+'</div>')+'</div>'+
   '<button class="fab no-print" data-act="newRem" aria-label="'+L('ثبت حواله')+'">'+I.plus+'</button>'+
@@ -1980,6 +1986,7 @@ V.detail=function(p){
     [(fmtGet('phone').i?fmtGet('phone').i+' ':'')+phoneTitle(r),val(r.phone,1)],
     ['📱 '+L('شماره تماس حواله‌کننده'),val(r.custPhone,1)],
     [lab('notes'),r.notes?esc(r.notes):NO]];
+    if(p.kind==='read')rows=rows.filter(function(x){return x[0]!==lab('idc')});
     if(p.kind==='read')rows.splice(rows.length-1,0,[L('وضعیت پول'),(r.pay==='b'?'<b style="color:var(--bad)">'+L('باقی')+'</b>':'<b style="color:var(--ok)">'+L('پول رسید')+'</b>'+(r.payAt?' — '+fmtStamp(r.payAt):'')+(r.payBy?' — '+esc(r.payBy):''))]);
   rows.push([L('تعداد ارسال'),D(r.shares)+' '+L('بار')]);
   if(r.settled)rows.push([L('وضعیت حساب'),L('حساب‌شده')]);
@@ -2010,7 +2017,7 @@ V.form=function(p){
   return header(L(edit?'ویرایش حواله':'ثبت حواله')+' '+KL(p.kind),{back:true})+
   '<main>'+dateSelects(iso)+
   field('f_no',L('شماره حواله (خودکار)'),no,{ro:true,num:true,ltr:true})+
-  field('f_idc',L('شماره تذکره (اختیاری)'),r?r.idCard:'',{num:true,ltr:true})+
+  (p.kind==='read'?'':field('f_idc',L('شماره تذکره (اختیاری)'),r?r.idCard:'',{num:true,ltr:true}))+
   field('f_misc',L('نمبر متفرقه (اختیاری)'),r?r.misc:'',{ltr:true})+
   field('f_sender',L('فرستنده'),r?r.sender:'')+
   field('f_receiver',L('گیرنده'),r?r.receiver:'')+
@@ -2174,7 +2181,7 @@ function render(){
   document.title=myName()||L('دفتر حواله‌بیس');
   var v=cur.v==='company'&&!co(cur.id)?'home':cur.v;
   if(v==='home'&&cur.v!=='home'){stack=[{v:'home'}];cur=stack[0]}
-  if(!can('personal'))ui.tab='company';
+  ui.tab='company';
   app.innerHTML=V[v](cur);
   applyPerms(app);
 }
@@ -2397,7 +2404,7 @@ A.lockSheet=function(){
     sgrp([srow('lockSetOff','',{c:'#64748b',s:'lock'},'غیرفعال','برنامه بدون قفل باز می‌شود',{on:!cfg.enabled}),
       srow('lockSetWebauthn','',{c:'#22c55e',s:'finger'},'اثر انگشت یا قفل گوشی','با همان قفل گوشی',{on:cfg.enabled&&cfg.method==='webauthn'}),
       srow('lockSetPin','',{c:'#6366f1',s:'key'},'رمز عبور داخل برنامه (PIN)','رمز ۴ رقمی یا بیشتر',{on:cfg.enabled&&cfg.method==='pin'})])+
-    sgrp([srow('guardToggle','',{c:'#f59e0b',s:'finger'},'تأیید هویت هنگام کار','ثبت، ویرایش و حذف حواله؛ ساختن و حذف حساب شرکت یا شخصی',{on:cfg.enabled&&guardOn()})],'محافظت از اطلاعات')+
+    sgrp([srow('guardToggle','',{c:'#f59e0b',s:'finger'},'تأیید هویت هنگام کار','ثبت، ویرایش و حذف حواله، حساب‌شده، رسید پول، حسابی، ویرایش حساب و سطل زباله',{on:cfg.enabled&&guardOn()})],'محافظت از اطلاعات')+
     '<div class="btns"><button class="btn" data-act="closeSheet">'+L('بستن')+'</button></div>');
 };
 A.lockSetOff=function(){requireAuth(function(){saveLockCfg({enabled:false,method:'',pinHash:'',credId:''});closeSheet();toast(L('قفل غیرفعال شد'))},true)};
@@ -2445,8 +2452,8 @@ A.togglePSearch=function(){
 A.setCV=function(el){CV=el.dataset.c==='TJS'?'TJS':'AFN';try{localStorage.setItem('hawalabase_cv',CV)}catch(e){}render()};
 A.openPending=function(el){go('pending',{cid:(el&&el.dataset&&el.dataset.cid)||''})};
 function setPay(r,val){r.pay=val;r.payAt=val==='r'?nowISO():'';r.payBy=val==='r'?currentUserLabel():'';r.updatedAt=nowISO()}
-A.payDone=function(el){var c=co(el.dataset.cid),r=c&&c.read.find(function(x){return x.id===el.dataset.id});if(!r)return;setPay(r,'r');save();render();toast(L('پول رسید شد ✓'))};
-A.togglePay=function(){var x=curRem();if(!x.r)return;setPay(x.r,x.r.pay==='b'?'r':'b');save();render()};
+A.payDone=function(el){if(!can('payRem'))return;var c=co(el.dataset.cid),r=c&&c.read.find(function(x){return x.id===el.dataset.id});if(!r)return;setPay(r,'r');save();render();toast(L('پول رسید شد ✓'))};
+A.togglePay=function(){if(!can('payRem'))return;var x=curRem();if(!x.r)return;setPay(x.r,x.r.pay==='b'?'r':'b');save();render()};
 A.pickCur=function(el){var s=$('#f_cur');s.dataset.v=el.dataset.c;[].forEach.call(s.children,function(b){b.classList.toggle('on',b===el)});var inp=$('#f_amt');if(inp)inp.dispatchEvent(new Event('input',{bubbles:true}))};
 A.pickPay=function(el){var s=$('#f_pay');s.dataset.v=el.dataset.c;[].forEach.call(s.children,function(b){b.classList.toggle('on',b===el)})};
 A.openCo=function(el){go('company',{id:el.dataset.id})};
@@ -2660,9 +2667,10 @@ A.themeSheet=function(){
     '<div class="btns"><button class="btn" data-act="closeSheet">'+L('بستن')+'</button></div>');
 };
 A.setTheme=function(el){db.theme=el.dataset.t;save();render();A.themeSheet()};
-A.setDigits=function(el){db.digits=el.dataset.d;save();render();A.themeSheet()};
-A.setDateFmt=function(el){db.dateFmt=el.dataset.d;db.settingsUpdatedAt=nowISO();save();render();A.themeSheet()};
-A.setLang=function(el){db.lang=el.dataset.l;save();render();A.themeSheet()};
+function adminOnly(){if(canAll())return false;toast(L('فقط مدیر می‌تواند عدد، زبان و تاریخ را تغییر دهد'));return true}
+A.setDigits=function(el){if(adminOnly())return;db.digits=el.dataset.d;db.settingsUpdatedAt=nowISO();save();render();A.themeSheet()};
+A.setDateFmt=function(el){if(adminOnly())return;db.dateFmt=el.dataset.d;db.settingsUpdatedAt=nowISO();save();render();A.themeSheet()};
+A.setLang=function(el){if(adminOnly())return;db.lang=el.dataset.l;db.settingsUpdatedAt=nowISO();save();render();A.themeSheet()};
 
 /* companies */
 function coSheet(c){
@@ -2728,7 +2736,7 @@ A.saveRem=function(){
   var cur=stack[stack.length-1],c=co(cur.cid),edit=!!cur.rid,list=c[cur.kind];
   if(!can(edit?'editRem':'addRem'))return;
   var v={
-    no:toLatin($('#f_no').value).trim(),idCard:toLatin($('#f_idc').value).trim(),misc:toLatin($('#f_misc').value).trim().slice(0,60),
+    no:toLatin($('#f_no').value).trim(),idCard:($('#f_idc')?toLatin($('#f_idc').value).trim():((list.find(function(x){return x.id===cur.rid})||{}).idCard||'')),misc:toLatin($('#f_misc').value).trim().slice(0,60),
     sender:$('#f_sender').value.trim(),receiver:$('#f_receiver').value.trim(),fatherName:$('#f_father').value.trim(),
     amount:Number(toLatin($('#f_amt').value).replace(/\D/g,'').slice(0,12))||0,place:$('#f_place').value.trim(),notes:$('#f_notes').value.trim(),
     phone:toLatin($('#f_phone').value).replace(/[^\d+\s\-()]/g,'').trim().slice(0,30),phoneLabel:'',
@@ -2801,7 +2809,7 @@ function shareText(c,r,fmt){
     else if(t==='date')L.push(ln('date',(timeOf(r)?D(timeOf(r))+'/ ':'')+fmtDate(r.date)));
     else if(t==='title'){var ft=fmtGet('title',fmt);L.push((ft.i?ft.i+' ':'')+ft.l)}
     else if(t==='no')L.push(ln('no',D(r.no)));
-    else if(t==='idc'){if(r.idCard)L.push(ln('idc',D(r.idCard)))}
+    else if(t==='idc'){if(r.idCard&&c.paid.indexOf(r)>-1)L.push(ln('idc',D(r.idCard)))}
     else if(t==='misc'){if(r.misc)L.push(ln('misc',D(r.misc)))}
     else if(t==='sender')L.push(ln('sender',r.sender));
     else if(t==='receiver')L.push(ln('receiver',r.receiver));
@@ -3435,7 +3443,7 @@ A.adminUser=function(el){
   var k=el.dataset.k,u=ACC.users[k];if(!u)return;
   var allOn=PERMS.every(function(d){return u.perms[d.k]});
   var ord=PERMS.filter(function(d){return u.perms[d.k]}).concat(PERMS.filter(function(d){return !u.perms[d.k]}));
-  var rows=ord.map(function(d){return '<button class="sr" data-act="permToggle" data-k="'+esc(k)+'" data-p="'+d.k+'"><span class="si" style="background:#3390ec">'+d.e+'</span><span class="st"><b>'+esc(L(d.t))+'</b></span>'+swH(!!u.perms[d.k])+'</button>'});
+  var rows=ord.map(function(d){return '<button class="sr" data-act="permToggle" data-k="'+esc(k)+'" data-p="'+d.k+'"><span class="si" style="background:#3390ec">'+d.e+'</span><span class="st"><b>'+esc(L(d.t))+'</b>'+(d.d?'<small>'+esc(L(d.d))+'</small>':'')+'</span>'+swH(!!u.perms[d.k])+'</button>'});
   var allRow='<button class="sr" data-act="permAll" data-k="'+esc(k)+'"><span class="si" style="background:#22c55e">✅</span><span class="st"><b>'+L('همهٔ اجازه‌ها')+'</b></span>'+swH(allOn)+'</button>';
   openFull('<h2 class="mh">'+esc(u.email)+'</h2><p class="mu" style="margin:0 6px 12px">'+L('هر گزینه‌ای که روشن نباشد، برای این کاربر کاملاً پنهان است. صفحهٔ اصلی، خوانده‌گی، پرداختی و تفاوت حساب همیشه دیده می‌شوند.')+'</p>'+
     '<div class="sgrp">'+allRow+'</div>'+sgrp(rows,'اجازه‌ها')+
@@ -3798,6 +3806,11 @@ A.barTip=function(el){toast(el.dataset.tip)};
   document.addEventListener('pointercancel',up,true);
 })();
 
+/* تأیید هویت هنگام کار: کارهای حساس (حساب‌شده، رسید پول، حسابی، ویرایش حساب، سطل زباله…) */
+['toggleSettled','togglePay','payDone','closeMonth','editCo','undoClosed','delClosed','orphanMake','orphanFree','trashRestore','trashPurge'].forEach(function(n){
+  var orig=A[n];if(typeof orig!=='function')return;
+  A[n]=function(el){var self=this;requireAuth(function(){orig.call(self,el)})};
+});
 if(!storageOk)setTimeout(function(){toast('ذخیره‌سازی مرورگر فعال نیست؛ پشتیبان بگیرید')},600);
 var lockOn=loadLockCfg().enabled;
 if(lockOn)document.documentElement.classList.add('locked');
