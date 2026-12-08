@@ -519,6 +519,15 @@ html,body{touch-action:pan-x pan-y}.czoom{touch-action:none}@media (orientation:
 .trend{margin-top:12px}
 .sheet.full{max-height:none;height:100%;border-radius:0;border:0;padding-top:calc(18px + env(safe-area-inset-top,0px));box-shadow:none}
 .sheet.full .sx{top:calc(14px + env(safe-area-inset-top,0px))}
+.sumbar.vs.hasp{border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+.pendc.joined{display:flex;align-items:center;justify-content:space-between;text-align:start;width:100%;margin:0 0 12px;padding:12px 18px;border-top:1px dashed var(--bd);border-top-left-radius:0;border-top-right-radius:0}
+.pendc.joined .pt{margin:0}
+.pendc.joined .pl small{display:block;margin-top:2px}
+.pendc.joined .pa{text-align:left;direction:ltr}
+.pendc.joined .pa b{font-size:20px;color:var(--bad)}
+.rtick{background:#3390ec!important;box-shadow:0 2px 8px rgba(51,144,236,.4)!important}
+.rtick2{position:absolute;left:22px;top:calc(50% - 34px);width:16px;height:16px;border-radius:50%;background:#ef4444;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(239,68,68,.45)}
+.rtick2 svg{width:10px;height:10px}
 </style>
 </head>
 <body>
@@ -1443,7 +1452,7 @@ window.addEventListener('offline',function(){toast('اینترنت قطع شد؛
     db.companies.forEach(function(c){c.read.forEach(function(r){if(r.pay==='b'){o.AFN.n++;o.AFN.t+=r.amount}})});
     return o;
   }
-  function pendBtn(c){var n=c.read.filter(function(r){return r.pay==='b'}).length;return '<button class="card pendc" data-act="openPending" data-cid="'+c.id+'" style="margin:0 0 12px"><div class="pt">'+L('پول باقی')+' ‹</div><div><b>'+money(pendOf(c))+'</b> <small class="cu">'+curName('AFN')+'</small>'+(n?'<small style="display:block">'+D(n)+' '+L('حواله')+'</small>':'')+'</div></button>'}
+  function pendBtn(c){var n=c.read.filter(function(r){return r.pay==='b'}).length;return '<button class="card pendc joined" data-act="openPending" data-cid="'+c.id+'"><div class="pl"><div class="pt">'+L('پول باقی')+' ‹</div>'+(n?'<small>'+D(n)+' '+L('حواله')+'</small>':'')+'</div><div class="pa"><b>'+money(pendOf(c))+'</b> <small class="cu">'+curName('AFN')+'</small></div></button>'}
   function pendCard(){
     if(!db.companies.length)return '';
     var o=pendTotals().AFN;
@@ -1953,7 +1962,7 @@ V.company=function(p){
 function remRows(list,c){
   var inC=c?closedIdSet(c):{};
   return list.length?list.slice().sort(byNew).map(function(r){
-    return '<button class="card rem" data-act="openRem" data-id="'+r.id+'">'+((r.settled||inC[r.id])?'<span class="rtick" title="'+esc(L('در حسابی حساب شده'))+'">'+SWCK+'</span>':'')+'<div class="rem-top"><span class="rno">'+L('شماره')+' '+D(r.no)+'</span><span class="ramt">'+money(r.amount)+'</span></div>'+
+    return '<button class="card rem" data-act="openRem" data-id="'+r.id+'">'+((r.settled||inC[r.id])?'<span class="rtick" title="'+esc(L('در حسابی حساب شده'))+'">'+SWCK+'</span>':'')+(r.pay==='b'?'<span class="rtick2" title="'+esc(L('پول باقی'))+'">'+SWCK+'</span>':'')+'<div class="rem-top"><span class="rno">'+L('شماره')+' '+D(r.no)+'</span><span class="ramt">'+money(r.amount)+'</span></div>'+
       '<div class="rem-mid"><span class="pl">'+L('فرستنده')+':</span> '+esc(r.sender)+'</div><div class="rem-mid"><span class="pl">'+L('گیرنده')+':</span> '+esc(r.receiver)+'</div>'+(r.createdBy?'<div class="rem-by">'+esc(r.createdBy)+'</div>':'')+
       '<div class="rem-bot"><span>'+(timeOf(r)?'<bdi dir="ltr">'+D(timeOf(r))+'</bdi> / ':'')+fmtDate(r.date)+'</span><span class="chips">'+(r.edited?'<span class="chip">'+L('ویرایش‌شده')+'</span>':'')+'<span class="chip">'+D(r.shares)+' '+L('بار ارسال')+'</span></span></div></button>';
   }).join(''):'<div class="empty"><b>'+L('حواله‌ای پیدا نشد')+'</b>'+L('عبارت دیگری را جستجو کنید.')+'</div>';
@@ -1963,7 +1972,7 @@ V.list=function(p){
   var q=ui.listSearchOpen?ui.listQ:'';
   var list=q?full.filter(function(r){return norm(r.sender+' '+r.receiver+' '+r.no+' '+r.place+' '+r.notes+' '+r.fatherName).indexOf(norm(q))>-1}):full;
   return header((db.lang==='en'?'Remittances — ':'حواله‌های ')+KL(p.kind),{back:true,actions:['<button class="ib" data-act="toggleListSearch" aria-label="'+L('جستجو')+'">'+I.search+'</button>']})+
-  '<main><div class="card sumbar vs"><div class="sb1"><small>'+L('جمع مبلغ (افغانی)')+'</small><b class="hs-ind">'+money(t.total)+'</b></div><div class="hs-sub" style="text-align:end;margin:-2px 0 8px;line-height:1.7;color:#3390ec">'+(t.total>0?words(t.total):L('صفر'))+' '+L('افغانی')+'</div><div class="sb2"><small>'+L('تعداد')+'</small><b class="hs-ind">'+D(t.count)+'</b></div></div>'+
+  '<main><div class="card sumbar vs'+(p.kind==='read'?' hasp':'')+'"><div class="sb1"><small>'+L('جمع مبلغ (افغانی)')+'</small><b class="hs-ind">'+money(t.total)+'</b></div><div class="hs-sub" style="text-align:end;margin:-2px 0 8px;line-height:1.7;color:#3390ec">'+(t.total>0?words(t.total):L('صفر'))+' '+L('افغانی')+'</div><div class="sb2"><small>'+L('تعداد')+'</small><b class="hs-ind">'+D(t.count)+'</b></div></div>'+
   (p.kind==='read'?pendBtn(c):'')+
   (ui.listSearchOpen?'<div class="field search"><input id="lq" type="search" placeholder="'+L('جستجو در این لیست')+'" value="'+esc(ui.listQ)+'" autocomplete="off"></div>':'')+
   '<div id="rlist">'+(full.length?remRows(list,c):'<div class="empty"><b>'+L('حواله‌ای ثبت نشده')+'</b>'+L('با «ثبت حواله» اولین مورد را اضافه کنید.')+'</div>')+'</div>'+
