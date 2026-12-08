@@ -986,12 +986,14 @@ function currentUserLabel(){
   var e=em.toLowerCase(),n=e.split('@')[0];
   if(n.indexOf('aman')===0)return 'Aman Wafaie';
   if(n.indexOf('ibrahim')===0||n.indexOf('ebrahim')===0)return 'Ibrahim Wafaie';
+  if(n==='supporthelp0100')return 'Support (برادر)';
+  if(n==='hoseniaman19')return 'Aman Hoseni (شریک)';
   return n;
 }
 
 /* ===== roles and permissions ===== */
 var ADMIN='amanwafaie0ww@gmail.com';
-var ALLOWED=[ADMIN,'ebrahimwafaaie@gmail.com'];
+var ALLOWED=[ADMIN,'ebrahimwafaaie@gmail.com','supporthelp0100@gmail.com','hoseniaman19@gmail.com'];
 function isAllowed(e){return ALLOWED.indexOf(String(e||'').toLowerCase())>-1}
 var ACC_KEY='hawalabase_access_v1',ME_KEY='hawalabase_me_v1',FAIL_KEY='hawalabase_fails_v1';
 var ME={email:'',admin:false},ACC={users:{}},gateNote='',accUnsub=null;
