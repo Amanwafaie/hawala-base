@@ -528,6 +528,12 @@ html,body{touch-action:pan-x pan-y}.czoom{touch-action:none}@media (orientation:
 .rtick{background:#3390ec!important;box-shadow:0 2px 8px rgba(51,144,236,.4)!important}
 .rtick2{position:absolute;left:22px;top:calc(50% - 34px);width:16px;height:16px;border-radius:50%;background:#ef4444;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(239,68,68,.45)}
 .rtick2 svg{width:10px;height:10px}
+.upd{display:inline-flex;align-items:center;gap:5px;margin-inline-start:8px;padding:5px 10px;border-radius:14px;border:0;background:rgba(255,255,255,.14);color:#fff;font:600 12px inherit;font-family:inherit;white-space:nowrap;cursor:pointer}
+.upd svg{flex:none}
+.top h1:has(+.upd){flex:0 0 auto;overflow:visible;max-width:none;font-size:16px}
+.top h1+.upd{flex:0 1 auto;min-width:0;margin-inline-end:auto;font-size:10.5px;padding:5px 7px;gap:3px;margin-inline-start:4px}
+.top h1+.upd span{overflow:hidden;text-overflow:ellipsis}
+.upd-done{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#111;padding:14px 26px;border-radius:16px;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:9999;transition:opacity .5s}
 </style>
 </head>
 <body>
@@ -1453,6 +1459,37 @@ function beat(){
   fb.db.collection('hawala_shared').doc('access').set({users:up},{merge:true}).catch(function(){});
 }
 setInterval(beat,60000);
+var updReady=false;
+var UPD_IC='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>';
+function updPill(){return updReady?'<button class="upd" data-act="applyUpdate">'+UPD_IC+'<span>'+L('نسخهٔ جدید آماده است')+'</span></button>':''}
+function applyUpdateFn(){
+  try{histFlush()}catch(e){}
+  try{cloudPush()}catch(e){}
+  try{sessionStorage.setItem('hb_upd_done','1')}catch(e){}
+  setTimeout(function(){location.reload()},450);
+}
+function updWatch(){
+  if(!('serviceWorker' in navigator))return;
+  var had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(!had){had=true;return}
+    updReady=true;
+    try{var t=stack[stack.length-1];if(t&&t.v==='home'&&!sheetEl)render()}catch(e){}
+  });
+  var chk=function(){try{navigator.serviceWorker.getRegistration().then(function(g){if(g)g.update()}).catch(function(){})}catch(e){}};
+  setTimeout(chk,4000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()});
+  try{
+    if(sessionStorage.getItem('hb_upd_done')){
+      sessionStorage.removeItem('hb_upd_done');
+      setTimeout(function(){
+        var d=document.createElement('div');d.className='upd-done';d.textContent='✓ '+L('نسخهٔ جدید اعمال شد');
+        document.body.appendChild(d);setTimeout(function(){d.style.opacity='0'},2200);setTimeout(function(){d.remove()},2800);
+      },500);
+    }
+  }catch(e){}
+}
+updWatch();
 function syncNow(){
   try{
     if(!fb.auth){if(navigator.onLine!==false)initCloud();return}
@@ -1695,7 +1732,7 @@ function header(title,o){
   o=o||{};
   var backLbl=db.lang==='en'?'Back':'بازگشت';
   return '<header class="top no-print">'+(o.back?'<button class="ib" data-act="back" aria-label="'+backLbl+'">'+I.back+'</button>':'')+
-    '<h1>'+esc(L(title))+'</h1><div class="acts">'+(o.actions||[]).join('')+'</div></header>';
+    '<h1>'+esc(L(title))+'</h1>'+(o.note||'')+'<div class="acts">'+(o.actions||[]).join('')+'</div></header>';
 }
 function menuBtn(act){return '<button class="ib" data-act="'+act+'" aria-label="'+L('منو')+'">'+I.more+'</button>'}
 function pill(st){return '<span class="pill '+st+'">'+L(ST[st])+'</span>'}
@@ -1918,7 +1955,7 @@ V.home=function(){
       '<main>'+homeTabs()+(ui.pSearchOpen?'<div class="field search"><input id="pq" type="search" placeholder="'+L('جستجوی حساب شخصی یا تراکنش')+'" value="'+esc(ui.pq)+'" autocomplete="off"></div>':'')+'<div id="plist">'+personalCards(ui.pSearchOpen?ui.pq:'')+'</div></main>'+
       '<button class="fab no-print" data-act="addPers" aria-label="'+L('افزودن حساب شخصی')+'">'+I.plus+'</button>';
   }
-  return header(appTitle(),{actions:['<button class="ib" data-act="toggleSearch" aria-label="جستجو">'+I.search+'</button>',menuBtn('homeMenu')]})+
+  return header(appTitle(),{note:updPill(),actions:['<button class="ib" data-act="toggleSearch" aria-label="جستجو">'+I.search+'</button>',menuBtn('homeMenu')]})+
     '<main>'+homeTabs()+(storageOk?'':'<div class="note warn">'+L('ذخیره‌سازی این مرورگر فعال نیست؛ با بستن صفحه اطلاعات پاک می‌شود. حتماً پشتیبان بگیرید.')+'</div>')+
     backupNote()+
     (ui.searchOpen?'<div class="field search"><input id="q" type="search" placeholder="'+L('جستجوی حساب یا حواله')+'" value="'+esc(ui.q)+'" autocomplete="off"></div>':'')+
@@ -3945,6 +3982,7 @@ function histHTML(offNote){
   (l.length?'<div class="sgrp" id="histList">'+l.slice(0,300).map(function(e){
     return '<div class="au" style="display:block;padding:12px 14px"><div style="font-size:12px;color:var(--mu)">'+esc(histTime(e.t))+'</div><div style="margin-top:4px;line-height:1.8"><b>'+esc(nm(e.u)||'—')+'</b> '+esc(e.x)+'</div></div>'}).join('')+'</div>':'<div class="empty"><b>'+L('هنوز چیزی ثبت نشده')+'</b>'+L('از این به بعد هر تغییر اینجا نوشته می‌شود.')+'</div>');
 }
+A.applyUpdate=applyUpdateFn;
 A.histView=function(){
   if(!canAny('hist'))return;
   openFull(histHTML(fb.db&&fb.user&&navigator.onLine!==false?'':L('(آفلاین: آخرین فهرست ذخیره‌شده)')));
