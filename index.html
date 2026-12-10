@@ -534,6 +534,9 @@ html,body{touch-action:pan-x pan-y}.czoom{touch-action:none}@media (orientation:
 .top h1+.upd{flex:0 1 auto;min-width:0;margin-inline-end:auto;font-size:10.5px;padding:5px 7px;gap:3px;margin-inline-start:4px}
 .top h1+.upd span{overflow:hidden;text-overflow:ellipsis}
 .upd-done{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#111;padding:14px 26px;border-radius:16px;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:9999;transition:opacity .5s}
+.top h1:has(+.ver){flex:0 0 auto;overflow:visible;max-width:none;font-size:16px}
+.top h1+.ver{flex:0 1 auto;min-width:0;margin-inline-end:auto;margin-inline-start:6px;font-size:10px;line-height:1.4;color:var(--mu);opacity:.9;white-space:normal;max-width:150px}
+.top h1+.ver b{font-weight:700;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -1459,9 +1462,10 @@ function beat(){
   fb.db.collection('hawala_shared').doc('access').set({users:up},{merge:true}).catch(function(){});
 }
 setInterval(beat,60000);
+var APP_VER='v21';
 var updReady=false;
 var UPD_IC='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>';
-function updPill(){return updReady?'<button class="upd" data-act="applyUpdate">'+UPD_IC+'<span>'+L('نسخهٔ جدید آماده است')+'</span></button>':''}
+function updPill(){return updReady?'<button class="upd" data-act="applyUpdate">'+UPD_IC+'<span>'+L('نسخهٔ جدید آماده است')+'</span></button>':'<span class="ver">'+L('جدیدترین نسخه در دسترس شماست')+' — <b dir="ltr">'+APP_VER+'</b></span>'}
 function applyUpdateFn(){
   try{histFlush()}catch(e){}
   try{cloudPush()}catch(e){}
