@@ -1101,15 +1101,8 @@ function startAccessSync(){
   stopAccessSync();
   if(!fb.db||window.__TESTMODE)return;
   accUnsub=fb.db.collection('hawala_shared').doc('access').onSnapshot(function(snap){
-    if(!snap.exists&&snap.metadata&&snap.metadata.fromCache)return;
+    if(snap.metadata&&snap.metadata.fromCache)return;
     var old=myPermSig();
-    if(ME.admin&&snap.exists){
-      var raw=(snap.data()||{}).users||{};
-      Object.keys(raw).forEach(function(k){
-        var em=raw[k]&&raw[k].email;
-        if(!isAllowed(em)){var up={};up['users.'+k]=firebase.firestore.FieldValue.delete();fb.db.collection('hawala_shared').doc('access').update(up).catch(function(){})}
-      });
-    }
     ACC=cleanAcc(snap.exists?snap.data():{});accCache();
     if(amBlocked()){kickOut('مدیر شما را از برنامه بیرون انداخته است. نمی‌توانید وارد شوید.');return}
     if(myPermSig()!==old){closeSheet();render()}
@@ -1462,7 +1455,7 @@ function beat(){
   fb.db.collection('hawala_shared').doc('access').set({users:up},{merge:true}).catch(function(){});
 }
 setInterval(beat,60000);
-var APP_VER='v21';
+var APP_VER='v22';
 var updReady=false;
 var UPD_IC='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>';
 function updPill(){return updReady?'<button class="upd" data-act="applyUpdate">'+UPD_IC+'<span>'+L('نسخهٔ جدید آماده است')+'</span></button>':'<span class="ver">'+L('جدیدترین نسخه در دسترس شماست')+' — <b dir="ltr">'+APP_VER+'</b></span>'}
