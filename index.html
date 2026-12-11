@@ -169,6 +169,10 @@ button.card{width:100%;text-align:start}
 
 /* lists */
 .sumbar{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:12px}
+.syncbn{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;padding:10px 14px;border-radius:14px;margin:0 0 10px;border:1px solid}
+.syncbn i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.syncbn.no{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.45);color:#ef4444}
+.syncbn.ok{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45);color:#22c55e}
 .sumbar small{display:block;color:var(--mu);font-size:13px}
 .sumbar b{font-size:20px}
 .rem{margin-top:10px}
@@ -1247,7 +1251,29 @@ function buildRecs(mode,key){
     return encObj(key,e.data).then(function(x){return [k,JSON.stringify({t:e.t,c:e.c,i:e.i,u:e.u,x:x}),e.u]});
   })).then(function(rows){var recs={};rows.forEach(function(w){recs[w[0]]=w[1]});return {recs:recs,rows:rows}});
 }
-var pushedTs={},pushedDel={},cloudPushT=null;
+var pushedTs={},pushedDel={},cloudPushT=null,pushBusy=false;
+/* v23: which records the cloud has confirmed (kept on the phone, only used for the red/green banner) */
+var CONF_KEY='hawalabase_confirmed_v1',confirmed={},confInit=false,confT=null;
+try{var __c=localStorage.getItem(CONF_KEY);if(__c){confirmed=JSON.parse(__c)||{};confInit=true}}catch(e){confirmed={}}
+function confSet(k,u){confirmed[k]=u;clearTimeout(confT);confT=setTimeout(function(){try{localStorage.setItem(CONF_KEY,JSON.stringify(confirmed));confInit=true}catch(e){}},400)}
+function unsyncedCount(){
+  var n=0;
+  try{var ents=allEntities(db,false);Object.keys(ents).forEach(function(k){var e=ents[k];if((e.t==='read'||e.t==='paid')&&e.u&&confirmed[k]!==e.u)n++})}catch(e){}
+  return n;
+}
+function syncBn(){
+  if(!cloudEnabled()||!ME||!ME.email)return '';
+  if(!confInit&&!E.loaded)return '';
+  var n=unsyncedCount();
+  return n>0?'<div id="syncBn" class="syncbn no"><i></i><span>'+D(n)+' '+L('حواله همگام‌سازی نشده است')+'</span></div>'
+            :'<div id="syncBn" class="syncbn ok"><span>✓ '+L('همه حواله‌ها همگام شده است')+'</span></div>';
+}
+function syncBnRefresh(){
+  var el=document.getElementById('syncBn');if(!el)return;
+  var h=syncBn();if(!h)return;
+  var t=document.createElement('div');t.innerHTML=h;var nw=t.firstChild;
+  if(nw&&nw.className!==el.className||nw&&nw.textContent!==el.textContent)el.replaceWith(nw);
+}
 function cloudPush(){
   if(!fb.db||!fb.user)return;
   if(E.meta&&!E.key)return; /* encryption is on but this phone is not unlocked yet */
@@ -1263,6 +1289,7 @@ function cloudPush(){
     });
     if(!items.length&&!sentD.length)return;
     var useKey=E.meta?E.key:null;
+    pushBusy=true;
     Promise.all(items.map(function(w){
       var e=w[1];
       if(!useKey)return Promise.resolve([w[0],JSON.stringify({t:e.t,c:e.c,i:e.i,u:e.u,d:e.data}),e.u]);
@@ -1272,9 +1299,11 @@ function cloudPush(){
       Object.keys(delRecs).forEach(function(k){recs[k]=delRecs[k]});
       return docRef().set({recs:recs,dels:dels,by:fb.user.email,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
     }).then(function(){
-      sentR.forEach(function(p){pushedTs[p[0]]=p[1]});sentD.forEach(function(p){pushedDel[p[0]]=p[1]});
-    }).catch(function(){if(isOff())offlineNote();else toast('همگام‌سازی ابری ناموفق بود؛ اینترنت را بررسی کنید')});
-  },600);
+      pushBusy=false;
+      sentR.forEach(function(p){pushedTs[p[0]]=p[1];confSet(p[0],p[1])});sentD.forEach(function(p){pushedDel[p[0]]=p[1]});
+      syncBnRefresh();
+    }).catch(function(){pushBusy=false;syncBnRefresh();if(isOff())offlineNote();else toast('همگام‌سازی ابری ناموفق بود؛ اینترنت را بررسی کنید')});
+  },60);
 }
 function parseRec(v){try{var o=JSON.parse(v);return o&&o.t&&o.i!=null?o:null}catch(e){return null}}
 function applyEntity(e){
@@ -1368,13 +1397,14 @@ function applyCloudData0(data,pre){
   });
   Object.keys(pre||recs).forEach(function(k){
     var e=pre?pre[k]:parseRec(recs[k]);if(!e||e.d===undefined)return;
-    if(!(E.meta&&!e.enc))pushedTs[k]=e.u; /* plain record while encryption is on: re-encrypt it on the next push */
+    if(!(E.meta&&!e.enc)){pushedTs[k]=e.u;confSet(k,e.u)} /* plain record while encryption is on: re-encrypt it on the next push */
     list.push(e);
   });
   var rank={settings:0,company:1,pacc:1,read:2,paid:2,closed:2,ptx:2,trash:3};
   list.sort(function(a,b){return (rank[a.t]||9)-(rank[b.t]||9)});
   list.forEach(function(e){if(applyEntity(e))changed=true});
   try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+  try{syncBnRefresh()}catch(e){}
   return changed;
 }
 function onCloudSnap(snap){
@@ -1443,6 +1473,14 @@ function initCloud(){
     });
 }
 var cloudRetryT=0,cloudRetryShown=false;
+/* v23: while something is not yet in the cloud, keep trying every 4 seconds */
+setInterval(function(){
+  try{
+    if(!fb.db||!fb.user||pushBusy||document.hidden||navigator.onLine===false)return;
+    if(unsyncedCount()>0)cloudPush();
+    syncBnRefresh();
+  }catch(e){}
+},4000);
 window.addEventListener('online',function(){
   if(!fb.auth){initCloud();return}
   toast('اینترنت وصل شد؛ همگام‌سازی...');
@@ -1455,7 +1493,7 @@ function beat(){
   fb.db.collection('hawala_shared').doc('access').set({users:up},{merge:true}).catch(function(){});
 }
 setInterval(beat,60000);
-var APP_VER='v22';
+var APP_VER='v23';
 var updReady=false;
 var UPD_IC='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>';
 function updPill(){return updReady?'<button class="upd" data-act="applyUpdate">'+UPD_IC+'<span>'+L('نسخهٔ جدید آماده است')+'</span></button>':'<span class="ver">'+L('جدیدترین نسخه در دسترس شماست')+' — <b dir="ltr">'+APP_VER+'</b></span>'}
@@ -2033,7 +2071,7 @@ V.list=function(p){
   var q=ui.listSearchOpen?ui.listQ:'';
   var list=q?full.filter(function(r){return norm(r.sender+' '+r.receiver+' '+r.no+' '+r.place+' '+r.notes+' '+r.fatherName).indexOf(norm(q))>-1}):full;
   return header((db.lang==='en'?'Remittances — ':'حواله‌های ')+KL(p.kind),{back:true,actions:['<button class="ib" data-act="toggleListSearch" aria-label="'+L('جستجو')+'">'+I.search+'</button>']})+
-  '<main><div class="card sumbar vs'+(p.kind==='read'?' hasp':'')+'"><div class="sb1"><small>'+L('جمع مبلغ (افغانی)')+'</small><b class="hs-ind">'+money(t.total)+'</b></div><div class="hs-sub" style="text-align:end;margin:-2px 0 8px;line-height:1.7;color:#3390ec">'+(t.total>0?words(t.total):L('صفر'))+' '+L('افغانی')+'</div><div class="sb2"><small>'+L('تعداد')+'</small><b class="hs-ind">'+D(t.count)+'</b></div></div>'+
+  '<main>'+syncBn()+'<div class="card sumbar vs'+(p.kind==='read'?' hasp':'')+'"><div class="sb1"><small>'+L('جمع مبلغ (افغانی)')+'</small><b class="hs-ind">'+money(t.total)+'</b></div><div class="hs-sub" style="text-align:end;margin:-2px 0 8px;line-height:1.7;color:#3390ec">'+(t.total>0?words(t.total):L('صفر'))+' '+L('افغانی')+'</div><div class="sb2"><small>'+L('تعداد')+'</small><b class="hs-ind">'+D(t.count)+'</b></div></div>'+
   (p.kind==='read'?pendBtn(c):'')+
   (ui.listSearchOpen?'<div class="field search"><input id="lq" type="search" placeholder="'+L('جستجو در این لیست')+'" value="'+esc(ui.listQ)+'" autocomplete="off"></div>':'')+
   '<div id="rlist">'+(full.length?remRows(list,c):'<div class="empty"><b>'+L('حواله‌ای ثبت نشده')+'</b>'+L('با «ثبت حواله» اولین مورد را اضافه کنید.')+'</div>')+'</div>'+
