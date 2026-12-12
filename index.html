@@ -1251,13 +1251,16 @@ function buildRecs(mode,key){
     return encObj(key,e.data).then(function(x){return [k,JSON.stringify({t:e.t,c:e.c,i:e.i,u:e.u,x:x}),e.u]});
   })).then(function(rows){var recs={};rows.forEach(function(w){recs[w[0]]=w[1]});return {recs:recs,rows:rows}});
 }
-var pushedTs={},pushedDel={},cloudPushT=null,pushBusy=false;
+var pushedTs={},pushedDel={},cloudPushT=null,pushBusy=false,confBlock=false;
 /* v23: which records the cloud has confirmed (kept on the phone, only used for the red/green banner) */
 var CONF_KEY='hawalabase_confirmed_v1',confirmed={},confInit=false,confT=null;
 try{var __c=localStorage.getItem(CONF_KEY);if(__c){confirmed=JSON.parse(__c)||{};confInit=true}}catch(e){confirmed={}}
 function confSet(k,u){confirmed[k]=u;clearTimeout(confT);confT=setTimeout(function(){try{localStorage.setItem(CONF_KEY,JSON.stringify(confirmed));confInit=true}catch(e){}},400)}
+/* one-time: deletions made before v25 are treated as already confirmed (they were pushed by the old self-healing push) */
+try{if(!localStorage.getItem('hawalabase_confdel_v1')){(db.cloudDeleted||[]).forEach(function(x){confirmed['del|'+x.k]=x.u});localStorage.setItem(CONF_KEY,JSON.stringify(confirmed));localStorage.setItem('hawalabase_confdel_v1','1');confInit=true}}catch(e){}
 function unsyncedCount(){
   var n=0;
+  try{(db.cloudDeleted||[]).forEach(function(x){if((x.t==='read'||x.t==='paid')&&confirmed['del|'+x.k]!==x.u)n++})}catch(e){}
   try{var ents=allEntities(db,false);Object.keys(ents).forEach(function(k){var e=ents[k];if((e.t==='read'||e.t==='paid')&&e.u&&confirmed[k]!==e.u)n++})}catch(e){}
   return n;
 }
@@ -1300,7 +1303,7 @@ function cloudPush(){
       return docRef().set({recs:recs,dels:dels,by:fb.user.email,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
     }).then(function(){
       pushBusy=false;
-      sentR.forEach(function(p){pushedTs[p[0]]=p[1];confSet(p[0],p[1])});sentD.forEach(function(p){pushedDel[p[0]]=p[1]});
+      sentR.forEach(function(p){pushedTs[p[0]]=p[1];confSet(p[0],p[1])});sentD.forEach(function(p){pushedDel[p[0]]=p[1];confSet('del|'+p[0],p[1])});
       syncBnRefresh();
     }).catch(function(){pushBusy=false;syncBnRefresh();if(isOff())offlineNote();else toast('همگام‌سازی ابری ناموفق بود؛ اینترنت را بررسی کنید')});
   },60);
@@ -1392,12 +1395,12 @@ function applyCloudData0(data,pre){
   }
   Object.keys(dels).forEach(function(k){
     var x=parseRec(dels[k]);if(!x)return;
-    pushedDel[k]=x.u;
+    pushedDel[k]=x.u;if(!confBlock)confSet('del|'+k,x.u);
     if(applyTomb(x))changed=true;
   });
   Object.keys(pre||recs).forEach(function(k){
     var e=pre?pre[k]:parseRec(recs[k]);if(!e||e.d===undefined)return;
-    if(!(E.meta&&!e.enc)){pushedTs[k]=e.u;confSet(k,e.u)} /* plain record while encryption is on: re-encrypt it on the next push */
+    if(!(E.meta&&!e.enc)){pushedTs[k]=e.u;if(!confBlock)confSet(k,e.u)} /* plain record while encryption is on: re-encrypt it on the next push */
     list.push(e);
   });
   var rank={settings:0,company:1,pacc:1,read:2,paid:2,closed:2,ptx:2,trash:3};
@@ -1408,6 +1411,8 @@ function applyCloudData0(data,pre){
   return changed;
 }
 function onCloudSnap(snap){
+  /* a snapshot that still holds our own unsent writes (or comes from the phone cache) does NOT prove the cloud has them */
+  confBlock=!!(snap.metadata&&(snap.metadata.hasPendingWrites||snap.metadata.fromCache));
   if(!snap.exists){cloudPush();return}
   var data=snap.data(),meta=parseMeta(data.enc);
   E.meta=meta;E.loaded=true;
@@ -1493,7 +1498,7 @@ function beat(){
   fb.db.collection('hawala_shared').doc('access').set({users:up},{merge:true}).catch(function(){});
 }
 setInterval(beat,60000);
-var APP_VER='v23';
+var APP_VER='v25';
 var updReady=false;
 var UPD_IC='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.3L20 15"/><path d="M20 20v-5h-5"/></svg>';
 function updPill(){return updReady?'<button class="upd" data-act="applyUpdate">'+UPD_IC+'<span>'+L('نسخهٔ جدید آماده است')+'</span></button>':'<span class="ver">'+L('جدیدترین نسخه در دسترس شماست')+' — <b dir="ltr">'+APP_VER+'</b></span>'}
@@ -4043,6 +4048,22 @@ A.histView=function(){
 if('serviceWorker' in navigator){
   window.addEventListener('load',function(){
     navigator.serviceWorker.register('./sw.js').catch(function(){});
+    /* v25: ask the phone not to wipe this app's saved data, and re-save the app copy if it went missing */
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
+    try{
+      if(window.caches&&navigator.onLine!==false){
+        setTimeout(function(){
+          caches.match('./index.html',{ignoreSearch:true}).then(function(h){
+            if(h)return;
+            return caches.open('hawalabase-heal').then(function(c){
+              return Promise.all(['./index.html','./','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(function(u){
+                return fetch(u,{cache:'reload'}).then(function(res){if(res&&res.ok&&!res.redirected)return c.put(u,res)}).catch(function(){});
+              }));
+            });
+          }).catch(function(){});
+        },4000);
+      }
+    }catch(e){}
   });
 }
 </script>

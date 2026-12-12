@@ -1,4 +1,4 @@
-var CACHE='hawalabase-shell-v23';
+var CACHE='hawalabase-shell-v25';
 var BASE=self.location.href.replace(/sw\.js(\?.*)?$/,'');
 var SELF_URL=BASE+'index.html';
 var FB='https://www.gstatic.com/firebasejs/8.10.1/';
@@ -54,7 +54,9 @@ self.addEventListener('fetch',function(e){
       if(hit){e.waitUntil(net);return hit}
       return net.then(function(r){
         if(r)return r;
-        if(e.request.mode==='navigate')return caches.match(SELF_URL);
+        if(e.request.mode==='navigate')return caches.match(SELF_URL).then(function(h){return h||caches.match(BASE)}).then(function(h){
+          return h||new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding:60px 24px;direction:rtl"><h2>HawalaBase</h2><p style="line-height:2">برنامه هنوز روی این گوشی ذخیره نشده است.<br>یک‌بار با اینترنت باز کنید، بعد از آن بدون اینترنت هم کار می‌کند.</p><button onclick="location.reload()" style="padding:12px 28px;border:0;border-radius:12px;background:#2f8cf0;color:#fff;font-size:16px">تلاش دوباره</button></body>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
+        });
         return Response.error();
       });
     })
